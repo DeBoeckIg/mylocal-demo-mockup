@@ -1,22 +1,29 @@
-# MyLocal — Interactive Demo Mockup
+# MyLocal · Interactive Demo Mockup
 
-Standalone, self-contained mockup of the interactive demo intended for the MyLocal.Ar landing (`DemoInteractiva` slot). It shows, in one screen:
+Standalone mockup for the MyLocal.Ar landing `DemoInteractiva` slot. It shows, in one screen:
 
-- **Left:** the customer experience — a phone storefront where you pick a store, add products, and place an order.
-- **Right:** the owner experience — a live "Pedidos de hoy" panel that receives the order.
+- **Left:** the customer experience — a phone storefront where you pick a store, add products, and go through a mostly pre-filled checkout.
+- **Right:** the owner experience — a live "Pedidos de hoy" panel plus the delivery channel (WhatsApp or Mercado Pago).
 
 ## Features
 
-- Two real-style stores: **Ropa vintage / VintageStore** and **Perfumería / Beauty 23** (palette switches per store via CSS variables).
-- Five-state flow: choose → confirm → delivered → manage/complete → reset.
-- Demo disclaimer: nothing is sent, stores/colors are examples, no sign-up or install required.
-- Zero dependencies: a single `index.html` (inline CSS + JS). Just open it in a browser.
+- Two real stores reconstructed from their live mobile pages: **VintageStore** (vintage clothing) and **Beauty 23** (perfumes), with their real photos and prices.
+- Buyer checkout with pre-filled data (name, phone, pickup) and a payment choice.
+- **Pedidos por WhatsApp ($14.900):** the order closes as a prefilled `wa.me` message; cash or transfer, no Mercado Pago.
+- **Tienda completa ($29.900):** payment happens on a **second phone simulating Mercado Pago**, where the buyer picks transfer, card, or account money; the order arrives paid to the app.
+- Merchant panel: live arrival with sound, statuses (Nuevo → Confirmado → Preparando → Listo → Entregado), mark as paid, and a per-status WhatsApp message to the buyer.
+- Mobile and desktop preview.
+
+## Files
+
+- `index.html` — shell, header, and controls.
+- `styles.css` — layout, store palettes, checkout, Mercado Pago phone, panel.
+- `app.js` — store data, rendering, checkout and payment logic.
 
 ## Run
 
-Open `index.html` directly in any modern browser. No build, server, or install required.
+Open `index.html` in any modern browser, or serve the folder. No build, server, or install required.
 
 ## Notes
 
-- Built as a visual/interaction mockup only — not the production integration.
-- Production landing source is intentionally untouched; this folder is standalone.
+Standalone demo only. The production landing source is intentionally untouched.

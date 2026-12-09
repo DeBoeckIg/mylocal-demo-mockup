@@ -7,6 +7,7 @@ const STORES = {
     name: "VintageStore",
     slug: "vintagestore.mylocal.ar",
     kind: "vintage",
+    mpAlias: "ignacio1512.mp",
     hero: V + "img_01M9B9XSYPP6A0BS1MYFHD1MZE",
     cats: [
       { label: "Superior", img: V + "img_01M9BAX5B1Q2B4JPKNFYXSKEFP" },
@@ -40,6 +41,7 @@ const STORES = {
     name: "Beauty 23",
     slug: "beauty-23.mylocal.ar",
     kind: "beauty",
+    mpAlias: "beauty23",
     hero: BI + "img_01M99SVD7XKHBRSFYXHN51R5GV",
     chips: ["Todo", "DISEÑADOR", "ARABE"],
     sections: {
@@ -60,7 +62,13 @@ const STORES = {
   }
 };
 
-const app = { store: "vintage", device: "mobile", plan: "whatsapp", cart: {}, order: null, chat: [], paying: false, sound: true };
+const app = {
+  store: "vintage", device: "mobile", plan: "whatsapp",
+  cart: {}, order: null, chat: [], sound: true,
+  checkout: false, payMethod: "efectivo",
+  mpActive: false, mpStatus: "select", mpMethod: "transfer"
+};
+const BUYER = { name: "Lucía Méndez", phone: "11 5555-1234", delivery: "Retiro en el local", address: "Manuel Ballesteros 370" };
 
 const STATUS = {
   pending: { label: "Nuevo", cls: "new" },
@@ -175,19 +183,88 @@ function cartBarHTML() {
     return '<div class="cartbar done"><span>Pedido #' + app.order.number + ' ' + stateTxt + '</span><button class="btn-ghost" data-act="reset">Probar de nuevo</button></div>';
   }
   const cta = app.plan === "full" ? "Pagar con Mercado Pago" : "Pedir por WhatsApp";
-  const dis = qty === 0 || app.paying;
+  const dis = qty === 0;
   const info = qty
     ? '<div class="cbinfo"><span>' + qty + ' producto' + (qty > 1 ? 's' : '') + '</span><b>' + fmt(total) + '</b></div>'
     : '<div class="cbinfo"><span>Tu pedido está vacío</span></div>';
-  return '<div class="cartbar">' + info + '<button class="btn-primary ' + (dis ? "is-disabled" : "") + '" data-act="checkout">' + (app.paying ? "Procesando…" : cta) + '</button></div>';
+  return '<div class="cartbar">' + info + '<button class="btn-primary ' + (dis ? "is-disabled" : "") + '" data-act="checkout">' + cta + '</button></div>';
 }
 
 function storefrontHTML() {
   const s = STORES[app.store];
-  if (app.device === "mobile") {
-    return '<div class="phone"><div class="screen store-' + app.store + '">' + statusbar() + '<div class="scroll">' + shopHTML() + '</div>' + cartBarHTML() + '<div class="homebar"></div></div></div>';
+  let store;
+  if (app.checkout) {
+    store = '<div class="phone"><div class="screen store-' + app.store + '">' + statusbar() + checkoutScreenHTML() + '<div class="homebar"></div></div></div>';
+  } else if (app.mpActive && !app.order) {
+    store = '<div class="phone"><div class="screen store-' + app.store + '">' + statusbar() + waitingScreenHTML() + '<div class="homebar"></div></div></div>';
+  } else if (app.device === "mobile") {
+    store = '<div class="phone"><div class="screen store-' + app.store + '">' + statusbar() + '<div class="scroll">' + shopHTML() + '</div>' + cartBarHTML() + '<div class="homebar"></div></div></div>';
+  } else {
+    store = '<div class="browser"><div class="browser-top"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">' + s.slug + '</span></div><div class="deskscreen store-' + app.store + '"><div class="mobile-col"><div class="dscroll">' + shopHTML() + '</div>' + cartBarHTML() + '</div></div></div>';
   }
-  return '<div class="browser"><div class="browser-top"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">' + s.slug + '</span></div><div class="deskscreen store-' + app.store + '"><div class="mobile-col"><div class="dscroll">' + shopHTML() + '</div>' + cartBarHTML() + '</div></div></div>';
+  const mp = app.mpActive ? mpPhoneHTML() : "";
+  return '<div class="devices' + (mp ? " two" : "") + '">' + store + mp + '</div>';
+}
+
+/* ---------- Buyer checkout (store phone) ---------- */
+function payOpt(id, label) {
+  return '<div class="co-opt ' + (app.payMethod === id ? "on" : "") + '" data-act="paymethod" data-id="' + id + '"><span>' + label + '</span><span class="dot"></span></div>';
+}
+
+function checkoutScreenHTML() {
+  const items = cartItems();
+  const total = subtotal();
+  const lines = items.map((i) => '<div class="li"><span>' + i.qty + ' × ' + i.name + '</span><b>' + fmt(i.price * i.qty) + '</b></div>').join("");
+  let pay;
+  if (app.plan === "whatsapp") {
+    pay = payOpt("efectivo", "Efectivo al retirar") + payOpt("transferencia", "Transferencia");
+  } else {
+    pay = '<div class="co-mp"><span class="mpmark sm">M</span> Mercado Pago · tarjeta, transferencia o dinero en cuenta</div>';
+  }
+  const cta = app.plan === "full" ? "Ir a pagar con Mercado Pago" : "Confirmar pedido";
+  return '<div class="checkout"><div class="co-head"><button class="co-back" data-act="co-back" aria-label="Volver">‹</button><b>Finalizar compra</b></div>'
+    + '<div class="co-body">'
+    + '<div class="co-items">' + lines + '<div class="co-totalrow"><span>Total</span><b>' + fmt(total) + '</b></div></div>'
+    + '<div><div class="co-label">Tus datos</div><input class="co-input" readonly value="' + BUYER.name + '"><input class="co-input" readonly value="' + BUYER.phone + '"></div>'
+    + '<div><div class="co-label">Entrega</div><div class="co-field">' + BUYER.delivery + ' · ' + BUYER.address + '</div></div>'
+    + '<div><div class="co-label">Cómo pagás</div>' + pay + '</div>'
+    + '</div>'
+    + '<div class="co-foot"><div class="co-total"><span>Total</span><b>' + fmt(total) + '</b></div><button class="co-confirm ' + (app.plan === "full" ? "is-mp" : "") + '" data-act="confirm">' + cta + '</button></div>'
+    + '</div>';
+}
+
+function waitingScreenHTML() {
+  return '<div class="paywait"><div class="pw-spin"></div><b>Esperando el pago…</b><p>Terminá el pago en Mercado Pago desde el otro celular.</p></div>';
+}
+
+/* ---------- Mercado Pago phone (buyer's other device) ---------- */
+function mpPhoneHTML() {
+  const s = STORES[app.store];
+  const total = subtotal();
+  const head = '<div class="mp-top"><div class="mp-brand"><span class="mpmark">M</span> Mercado Pago</div><div class="mp-amountbox"><span>Total a pagar</span><b>' + fmt(total) + '</b></div></div>';
+  let content;
+  if (app.mpStatus === "approved") {
+    content = '<div class="mp-approved"><span class="okbig">✓</span><b>Pago aprobado</b><small>' + fmt(total) + ' · ' + s.name + '</small></div>';
+  } else if (app.mpStatus === "processing") {
+    content = '<div class="mp-approved"><div class="pw-spin"></div><b>Procesando pago…</b><small>No cierres esta pantalla.</small></div>';
+  } else {
+    const opt = (id, icon, label, sub) => '<div class="mp-opt ' + (app.mpMethod === id ? "on" : "") + '" data-act="mpmethod" data-id="' + id + '"><span class="mi">' + icon + '</span><span class="mtxt"><b>' + label + '</b><small>' + sub + '</small></span><span class="rh"></span></div>';
+    let detail;
+    if (app.mpMethod === "transfer") {
+      detail = '<div class="mp-detail"><div class="row"><span>Alias</span><b>' + s.mpAlias + '</b></div><div class="row"><span>Importe</span><b>' + fmt(total) + '</b></div><div style="margin-top:6px">Transferí desde tu banco y tocá “Pagar”.</div></div>';
+    } else if (app.mpMethod === "card") {
+      detail = '<div class="mp-cardface"><span>Visa</span><b>•••• •••• •••• 4242</b><span style="opacity:.8;font-size:11px">Vence 09/29 · ' + BUYER.name + '</span></div>';
+    } else {
+      detail = '<div class="mp-detail"><div class="row"><span>Dinero disponible</span><b>$ 180.000</b></div><div class="row"><span>Se descuenta</span><b>' + fmt(total) + '</b></div></div>';
+    }
+    content = '<div class="mp-scroll"><div class="mp-title">Elegí cómo pagar</div>'
+      + opt("transfer", "↗", "Transferencia", "Alias " + s.mpAlias)
+      + opt("card", "▭", "Tarjeta", "Visa •••• 4242")
+      + opt("account", "$", "Dinero en cuenta", "Saldo $ 180.000")
+      + detail + '</div>'
+      + '<div class="mp-pay"><button class="btn-mp" data-act="mp-pay">Pagar ' + fmt(total) + '</button><p class="mp-note2">Pago protegido por Mercado Pago</p></div>';
+  }
+  return '<div class="phone mp-device"><div class="screen">' + statusbar() + head + content + '<div class="homebar"></div></div></div>';
 }
 
 /* ---------- Merchant panel ---------- */
@@ -222,7 +299,7 @@ function panelHTML() {
   if (!app.order) return '<div class="panel">' + head + '<div class="empty"><p>Todavía no hay pedidos.</p><p>Sumá algo en la tienda y pedilo.</p></div></div>';
   const o = app.order;
   const st = STATUS[o.status];
-  const pay = o.payment.status === "paid" ? '<span class="pay paid">' + (o.payment.method === "mercadopago" ? "Pagado · Mercado Pago" : "Cobrado · efectivo/transferencia") + '</span>' : '<span class="pay unpaid">A cobrar · efectivo o transferencia</span>';
+  const pay = o.payment.status === "paid" ? '<span class="pay paid">' + (o.payment.method === "mercadopago" ? "Pagado · Mercado Pago" : "Cobrado · efectivo/transferencia") + '</span>' : '<span class="pay unpaid">A cobrar · ' + (o.payment.method === "transfer" ? "transferencia" : "efectivo") + '</span>';
   const chan = '<span class="chan">' + (o.channel === "whatsapp" ? "Llegó por WhatsApp" : "Llegó a la app") + '</span>';
   const lines = o.items.map((i) => '<li><span>' + i.qty + " × " + i.name + '</span><span>' + fmt(i.price * i.qty) + '</span></li>').join("");
   return '<div class="panel">' + head + '<div class="order"><div class="order-top"><div><span class="onum">Pedido #' + o.number + '</span>' + chan + '</div><span class="badge ' + st.cls + '">' + st.label + '</span></div><p class="osub">' + o.customer + ' · ' + o.delivery + '</p>' + pay + '<ul class="olines">' + lines + '</ul><div class="ototal"><span>Total</span><b>' + fmt(o.total) + '</b></div><div class="oactions">' + actionButtons(o) + '</div></div></div>';
@@ -238,11 +315,10 @@ function mercadopagoHTML() {
   let body;
   if (o && o.payment.status === "paid" && o.payment.method === "mercadopago") {
     body = '<div class="mp-ok"><span class="mp-check">✓</span><b>Pago aprobado</b><span class="small">' + fmt(o.total) + ' · Mercado Pago</span></div>';
-  } else if (app.paying) {
-    body = '<div style="font-size:12.5px;color:#4b5160"><span class="spin"></span> Procesando pago…</div>';
+  } else if (app.mpActive) {
+    body = '<div style="font-size:12.5px;color:#4b5160;line-height:1.6"><span class="spin"></span> Esperando el pago del cliente en Mercado Pago…</div>';
   } else {
-    const qty = totalQty();
-    body = '<div class="mp-amount"><span>Total a pagar</span><b>' + fmt(subtotal()) + '</b></div><button class="btn-mp ' + (qty === 0 ? "is-disabled" : "") + '" data-act="checkout">Pagar con Mercado Pago</button><p class="mp-note">Checkout seguro de Mercado Pago. La plata va directo a la cuenta del comercio.</p>';
+    body = '<div class="mp-amount"><span>Total del carrito</span><b>' + fmt(subtotal()) + '</b></div><p class="mp-note">El cliente paga en Mercado Pago desde su celular (transferencia, tarjeta o dinero en cuenta). La plata va directo a tu cuenta.</p>';
   }
   return '<section class="channel mp"><div class="mp-head">Mercado Pago</div><div class="mp-body">' + body + '</div></section>';
 }
@@ -256,32 +332,52 @@ function makeOrder(items, channel, payment) {
   return { number: 1047, items: items, subtotal: sub, total: sub, customer: "Lucía M.", delivery: "Retiro en el local", channel: channel, payment: payment, status: "pending" };
 }
 
-function checkout() {
-  if (app.paying) return;
+function openCheckout() {
+  if (app.order || app.mpActive) return;
   const items = cartItems();
   if (!items.length) {
     const bar = document.querySelector(".cartbar");
     if (bar) { bar.classList.add("shake"); setTimeout(() => bar.classList.remove("shake"), 450); }
     return;
   }
+  app.checkout = true;
+  render();
+}
+
+function confirmOrder() {
+  const items = cartItems();
+  if (!items.length) { app.checkout = false; render(); return; }
   if (app.plan === "whatsapp") {
-    app.order = makeOrder(items, "whatsapp", { method: null, status: "unpaid" });
+    const method = app.payMethod === "transferencia" ? "transfer" : "cash";
+    app.order = makeOrder(items, "whatsapp", { method: method, status: "unpaid" });
     app.chat = [{ from: "buyer", text: orderMessage(app.order) }];
+    app.checkout = false;
     render();
     toast("Pedido nuevo #" + app.order.number + " · te llegó por WhatsApp");
     beep();
   } else {
-    app.paying = true;
+    app.checkout = false;
+    app.mpActive = true;
+    app.mpStatus = "select";
+    app.mpMethod = "transfer";
     render();
-    setTimeout(() => {
-      app.paying = false;
-      app.order = makeOrder(items, "app", { method: "mercadopago", status: "paid" });
-      app.chat = [];
-      render();
-      toast("Pedido nuevo #" + app.order.number + " · pagado con Mercado Pago");
-      beep();
-    }, 1300);
   }
+}
+
+function mpPay() {
+  if (app.mpStatus !== "select") return;
+  app.mpStatus = "processing";
+  render();
+  setTimeout(() => {
+    const items = cartItems();
+    app.order = makeOrder(items, "app", { method: "mercadopago", status: "paid" });
+    app.chat = [];
+    app.mpStatus = "approved";
+    render();
+    toast("Pedido nuevo #" + app.order.number + " · pagado con Mercado Pago");
+    beep();
+    setTimeout(() => { app.mpActive = false; app.mpStatus = "select"; render(); }, 1500);
+  }, 1500);
 }
 
 function advance() {
@@ -306,9 +402,9 @@ function markpaid() {
 
 function clearToasts() { const w = document.getElementById("toasts"); if (w) w.innerHTML = ""; }
 
-function reset() { app.cart = {}; app.order = null; app.chat = []; app.paying = false; clearToasts(); render(); }
-function setStore(id) { app.store = id; app.cart = {}; app.order = null; app.chat = []; app.paying = false; clearToasts(); render(); }
-function setPlan(id) { app.plan = id; app.order = null; app.chat = []; app.paying = false; clearToasts(); render(); }
+function reset() { app.cart = {}; app.order = null; app.chat = []; app.checkout = false; app.mpActive = false; app.mpStatus = "select"; app.payMethod = "efectivo"; clearToasts(); render(); }
+function setStore(id) { app.store = id; app.cart = {}; app.order = null; app.chat = []; app.checkout = false; app.mpActive = false; app.mpStatus = "select"; app.payMethod = "efectivo"; clearToasts(); render(); }
+function setPlan(id) { app.plan = id; app.order = null; app.chat = []; app.checkout = false; app.mpActive = false; app.mpStatus = "select"; app.payMethod = "efectivo"; clearToasts(); render(); }
 
 function syncControls() {
   document.querySelectorAll('[data-act="store"]').forEach((b) => b.classList.toggle("on", b.dataset.id === app.store));
@@ -358,7 +454,12 @@ document.addEventListener("click", (e) => {
     case "add": app.cart[b.dataset.id] = (app.cart[b.dataset.id] || 0) + 1; render(); break;
     case "inc": app.cart[b.dataset.id] = (app.cart[b.dataset.id] || 0) + 1; render(); break;
     case "dec": { const q = (app.cart[b.dataset.id] || 0) - 1; if (q <= 0) delete app.cart[b.dataset.id]; else app.cart[b.dataset.id] = q; render(); break; }
-    case "checkout": checkout(); break;
+    case "checkout": openCheckout(); break;
+    case "co-back": app.checkout = false; render(); break;
+    case "paymethod": app.payMethod = b.dataset.id; render(); break;
+    case "confirm": confirmOrder(); break;
+    case "mpmethod": if (app.mpStatus === "select") { app.mpMethod = b.dataset.id; render(); } break;
+    case "mp-pay": mpPay(); break;
     case "advance": advance(); break;
     case "markpaid": markpaid(); break;
     case "reset": reset(); break;
