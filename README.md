@@ -10,7 +10,7 @@ Standalone mockup for the MyLocal.Ar landing `DemoInteractiva` slot. It shows, i
 - Two real stores reconstructed from their live mobile pages: **VintageStore** (vintage clothing) and **Beauty 23** (perfumes), with their real photos and prices.
 - Buyer checkout with pre-filled data (name, phone, pickup) and a payment choice.
 - **Pedidos por WhatsApp ($14.900):** the order closes as a prefilled `wa.me` message; cash or transfer, no Mercado Pago.
-- **Tienda completa ($29.900):** payment happens on a **second phone simulating Mercado Pago**, where the buyer picks transfer, card, or account money; the order arrives paid to the app.
+- **Tienda completa ($29.900):** the same phone redirects to a **Mercado Pago Checkout Pro** screen, where the buyer picks account money, credit card, or bank transfer; the order arrives paid to the app.
 - Merchant panel: live arrival with sound, statuses (Nuevo → Confirmado → Preparando → Listo → Entregado), mark as paid, and a per-status WhatsApp message to the buyer.
 - Mobile and desktop preview.
 

@@ -66,7 +66,7 @@ const app = {
   store: "vintage", device: "mobile", plan: "whatsapp",
   cart: {}, order: null, chat: [], sound: true,
   checkout: false, payMethod: "efectivo",
-  mpActive: false, mpStatus: "select", mpMethod: "transfer"
+  mpActive: false, mpStatus: "select", mpMethod: "account"
 };
 const BUYER = { name: "Lucía Méndez", phone: "11 5555-1234", delivery: "Retiro en el local", address: "Manuel Ballesteros 370" };
 
@@ -192,18 +192,19 @@ function cartBarHTML() {
 
 function storefrontHTML() {
   const s = STORES[app.store];
-  let store;
-  if (app.checkout) {
-    store = '<div class="phone"><div class="screen store-' + app.store + '">' + statusbar() + checkoutScreenHTML() + '<div class="homebar"></div></div></div>';
-  } else if (app.mpActive && !app.order) {
-    store = '<div class="phone"><div class="screen store-' + app.store + '">' + statusbar() + waitingScreenHTML() + '<div class="homebar"></div></div></div>';
-  } else if (app.device === "mobile") {
-    store = '<div class="phone"><div class="screen store-' + app.store + '">' + statusbar() + '<div class="scroll">' + shopHTML() + '</div>' + cartBarHTML() + '<div class="homebar"></div></div></div>';
-  } else {
-    store = '<div class="browser"><div class="browser-top"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">' + s.slug + '</span></div><div class="deskscreen store-' + app.store + '"><div class="mobile-col"><div class="dscroll">' + shopHTML() + '</div>' + cartBarHTML() + '</div></div></div>';
+  if (app.mpActive) {
+    if (app.device === "desktop") {
+      return '<div class="browser"><div class="browser-top"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">mercadopago.com.ar/checkout</span></div><div class="deskscreen mpx-deskscreen">' + mpPageHTML() + '</div></div>';
+    }
+    return '<div class="phone"><div class="screen mpx-screen">' + statusbar() + mpPageHTML() + '<div class="homebar"></div></div></div>';
   }
-  const mp = app.mpActive ? mpPhoneHTML() : "";
-  return '<div class="devices' + (mp ? " two" : "") + '">' + store + mp + '</div>';
+  if (app.checkout) {
+    return '<div class="phone"><div class="screen store-' + app.store + '">' + statusbar() + checkoutScreenHTML() + '<div class="homebar"></div></div></div>';
+  }
+  if (app.device === "mobile") {
+    return '<div class="phone"><div class="screen store-' + app.store + '">' + statusbar() + '<div class="scroll">' + shopHTML() + '</div>' + cartBarHTML() + '<div class="homebar"></div></div></div>';
+  }
+  return '<div class="browser"><div class="browser-top"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">' + s.slug + '</span></div><div class="deskscreen store-' + app.store + '"><div class="mobile-col"><div class="dscroll">' + shopHTML() + '</div>' + cartBarHTML() + '</div></div></div>';
 }
 
 /* ---------- Buyer checkout (store phone) ---------- */
@@ -233,38 +234,41 @@ function checkoutScreenHTML() {
     + '</div>';
 }
 
-function waitingScreenHTML() {
-  return '<div class="paywait"><div class="pw-spin"></div><b>Esperando el pago…</b><p>Terminá el pago en Mercado Pago desde el otro celular.</p></div>';
-}
+/* ---------- Mercado Pago Checkout Pro (same phone, redirect) ---------- */
+const MP_ICON = {
+  account: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  card: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg>',
+  transfer: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10L12 4l9 6"/><path d="M5 10v8M9 10v8M15 10v8M19 10v8"/><path d="M3 21h18"/></svg>'
+};
 
-/* ---------- Mercado Pago phone (buyer's other device) ---------- */
-function mpPhoneHTML() {
+function mpPageHTML() {
   const s = STORES[app.store];
   const total = subtotal();
-  const head = '<div class="mp-top"><div class="mp-brand"><span class="mpmark">M</span> Mercado Pago</div><div class="mp-amountbox"><span>Total a pagar</span><b>' + fmt(total) + '</b></div></div>';
-  let content;
+  const logo = '<div class="mpx-head"><span class="mpx-logo"><span class="mpx-mark">M</span>Mercado Pago</span></div>';
   if (app.mpStatus === "approved") {
-    content = '<div class="mp-approved"><span class="okbig">✓</span><b>Pago aprobado</b><small>' + fmt(total) + ' · ' + s.name + '</small></div>';
-  } else if (app.mpStatus === "processing") {
-    content = '<div class="mp-approved"><div class="pw-spin"></div><b>Procesando pago…</b><small>No cierres esta pantalla.</small></div>';
-  } else {
-    const opt = (id, icon, label, sub) => '<div class="mp-opt ' + (app.mpMethod === id ? "on" : "") + '" data-act="mpmethod" data-id="' + id + '"><span class="mi">' + icon + '</span><span class="mtxt"><b>' + label + '</b><small>' + sub + '</small></span><span class="rh"></span></div>';
-    let detail;
-    if (app.mpMethod === "transfer") {
-      detail = '<div class="mp-detail"><div class="row"><span>Alias</span><b>' + s.mpAlias + '</b></div><div class="row"><span>Importe</span><b>' + fmt(total) + '</b></div><div style="margin-top:6px">Transferí desde tu banco y tocá “Pagar”.</div></div>';
-    } else if (app.mpMethod === "card") {
-      detail = '<div class="mp-cardface"><span>Visa</span><b>•••• •••• •••• 4242</b><span style="opacity:.8;font-size:11px">Vence 09/29 · ' + BUYER.name + '</span></div>';
-    } else {
-      detail = '<div class="mp-detail"><div class="row"><span>Dinero disponible</span><b>$ 180.000</b></div><div class="row"><span>Se descuenta</span><b>' + fmt(total) + '</b></div></div>';
-    }
-    content = '<div class="mp-scroll"><div class="mp-title">Elegí cómo pagar</div>'
-      + opt("transfer", "↗", "Transferencia", "Alias " + s.mpAlias)
-      + opt("card", "▭", "Tarjeta", "Visa •••• 4242")
-      + opt("account", "$", "Dinero en cuenta", "Saldo $ 180.000")
-      + detail + '</div>'
-      + '<div class="mp-pay"><button class="btn-mp" data-act="mp-pay">Pagar ' + fmt(total) + '</button><p class="mp-note2">Pago protegido por Mercado Pago</p></div>';
+    return '<div class="mpx">' + logo + '<div class="mpx-done"><div class="mpx-check">✓</div><b class="mpx-okt">Pago aprobado</b><span class="mpx-okamount">' + fmt(total) + '</span><span class="mpx-okstore">' + s.name + '</span><span class="mpx-back">Volviendo a la tienda…</span></div></div>';
   }
-  return '<div class="phone mp-device"><div class="screen">' + statusbar() + head + content + '<div class="homebar"></div></div></div>';
+  const paying = app.mpStatus === "processing";
+  const opt = (id, label, sub) => '<button class="mpx-row ' + (app.mpMethod === id ? "on" : "") + '" data-act="mpmethod" data-id="' + id + '"' + (paying ? ' disabled' : '') + '><span class="mpx-ic">' + MP_ICON[id] + '</span><span class="mpx-l"><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="mpx-chev">›</span></button>';
+  let detail = "";
+  if (app.mpMethod === "account") {
+    detail = '<div class="mpx-detail"><div class="row"><span>Saldo disponible</span><b>$ 180.000</b></div><div class="row"><span>Se descuenta</span><b>' + fmt(total) + '</b></div></div>';
+  } else if (app.mpMethod === "card") {
+    detail = '<div class="mpx-detail"><div class="mpx-cardface"><span>Visa</span><b>•••• •••• •••• 4242</b><small>' + BUYER.name + ' · 09/29</small></div><p class="mpx-p">Pagás en 1 cuota de ' + fmt(total) + '.</p></div>';
+  } else {
+    detail = '<div class="mpx-detail"><div class="row"><span>Alias</span><b>' + s.mpAlias + '</b></div><div class="row"><span>Importe</span><b>' + fmt(total) + '</b></div><p class="mpx-p">Transferí desde tu banco y volvé a esta pantalla. Acreditación inmediata.</p></div>';
+  }
+  return '<div class="mpx">' + logo
+    + '<div class="mpx-scroll">'
+    + '<div class="mpx-sum"><span class="mpx-store">' + s.name + '</span><div class="mpx-tot"><span>Total</span><b>' + fmt(total) + '</b></div></div>'
+    + '<h2 class="mpx-h">Elegí cómo pagar</h2>'
+    + opt("account", "Dinero disponible", "Saldo $ 180.000")
+    + opt("card", "Tarjeta de crédito", "Visa •••• 4242")
+    + opt("transfer", "Transferencia bancaria", "Alias " + s.mpAlias)
+    + detail
+    + '</div>'
+    + '<div class="mpx-foot"><button class="mpx-pay' + (paying ? " is-loading" : "") + '" data-act="mp-pay"' + (paying ? ' disabled' : '') + '>' + (paying ? 'Procesando pago…' : 'Pagar ' + fmt(total)) + '</button><p class="mpx-sec">Pago protegido por Mercado Pago</p></div>'
+    + '</div>';
 }
 
 /* ---------- Merchant panel ---------- */
@@ -341,42 +345,42 @@ function openCheckout() {
     return;
   }
   app.checkout = true;
-  render();
+  render(true);
 }
 
 function confirmOrder() {
   const items = cartItems();
-  if (!items.length) { app.checkout = false; render(); return; }
+  if (!items.length) { app.checkout = false; render(true); return; }
   if (app.plan === "whatsapp") {
     const method = app.payMethod === "transferencia" ? "transfer" : "cash";
     app.order = makeOrder(items, "whatsapp", { method: method, status: "unpaid" });
     app.chat = [{ from: "buyer", text: orderMessage(app.order) }];
     app.checkout = false;
-    render();
+    render(true);
     toast("Pedido nuevo #" + app.order.number + " · te llegó por WhatsApp");
     beep();
   } else {
     app.checkout = false;
     app.mpActive = true;
     app.mpStatus = "select";
-    app.mpMethod = "transfer";
-    render();
+    app.mpMethod = "account";
+    render(true);
   }
 }
 
 function mpPay() {
   if (app.mpStatus !== "select") return;
   app.mpStatus = "processing";
-  render();
+  render(true);
   setTimeout(() => {
     const items = cartItems();
     app.order = makeOrder(items, "app", { method: "mercadopago", status: "paid" });
     app.chat = [];
     app.mpStatus = "approved";
-    render();
+    render(true);
     toast("Pedido nuevo #" + app.order.number + " · pagado con Mercado Pago");
     beep();
-    setTimeout(() => { app.mpActive = false; app.mpStatus = "select"; render(); }, 1500);
+    setTimeout(() => { app.mpActive = false; app.mpStatus = "select"; render(true); }, 1700);
   }, 1500);
 }
 
@@ -402,9 +406,9 @@ function markpaid() {
 
 function clearToasts() { const w = document.getElementById("toasts"); if (w) w.innerHTML = ""; }
 
-function reset() { app.cart = {}; app.order = null; app.chat = []; app.checkout = false; app.mpActive = false; app.mpStatus = "select"; app.payMethod = "efectivo"; clearToasts(); render(); }
-function setStore(id) { app.store = id; app.cart = {}; app.order = null; app.chat = []; app.checkout = false; app.mpActive = false; app.mpStatus = "select"; app.payMethod = "efectivo"; clearToasts(); render(); }
-function setPlan(id) { app.plan = id; app.order = null; app.chat = []; app.checkout = false; app.mpActive = false; app.mpStatus = "select"; app.payMethod = "efectivo"; clearToasts(); render(); }
+function reset() { app.cart = {}; app.order = null; app.chat = []; app.checkout = false; app.mpActive = false; app.mpStatus = "select"; app.payMethod = "efectivo"; clearToasts(); render(true); }
+function setStore(id) { app.store = id; app.cart = {}; app.order = null; app.chat = []; app.checkout = false; app.mpActive = false; app.mpStatus = "select"; app.payMethod = "efectivo"; clearToasts(); render(true); }
+function setPlan(id) { app.plan = id; app.order = null; app.chat = []; app.checkout = false; app.mpActive = false; app.mpStatus = "select"; app.payMethod = "efectivo"; clearToasts(); render(true); }
 
 function syncControls() {
   document.querySelectorAll('[data-act="store"]').forEach((b) => b.classList.toggle("on", b.dataset.id === app.store));
@@ -412,10 +416,19 @@ function syncControls() {
   document.querySelectorAll('[data-act="plan"]').forEach((b) => b.classList.toggle("on", b.dataset.id === app.plan));
 }
 
-function render() {
+function render(resetScroll) {
+  const v = document.getElementById("viewer");
+  const oldScroll = v.querySelector(".scroll");
+  const oldDscroll = v.querySelector(".dscroll");
+  const st = (!resetScroll && oldScroll) ? oldScroll.scrollTop : 0;
+  const dst = (!resetScroll && oldDscroll) ? oldDscroll.scrollTop : 0;
   syncControls();
-  document.getElementById("viewer").innerHTML = storefrontHTML();
+  v.innerHTML = storefrontHTML();
   document.getElementById("merchant").innerHTML = panelHTML() + channelHTML();
+  const ns = v.querySelector(".scroll");
+  const nd = v.querySelector(".dscroll");
+  if (ns) ns.scrollTop = st;
+  if (nd) nd.scrollTop = dst;
 }
 
 function toast(text) {
@@ -449,16 +462,16 @@ document.addEventListener("click", (e) => {
   const act = b.dataset.act;
   switch (act) {
     case "store": setStore(b.dataset.id); break;
-    case "device": app.device = b.dataset.id; render(); break;
+    case "device": app.device = b.dataset.id; render(true); break;
     case "plan": setPlan(b.dataset.id); break;
     case "add": app.cart[b.dataset.id] = (app.cart[b.dataset.id] || 0) + 1; render(); break;
     case "inc": app.cart[b.dataset.id] = (app.cart[b.dataset.id] || 0) + 1; render(); break;
     case "dec": { const q = (app.cart[b.dataset.id] || 0) - 1; if (q <= 0) delete app.cart[b.dataset.id]; else app.cart[b.dataset.id] = q; render(); break; }
     case "checkout": openCheckout(); break;
-    case "co-back": app.checkout = false; render(); break;
+    case "co-back": app.checkout = false; render(true); break;
     case "paymethod": app.payMethod = b.dataset.id; render(); break;
     case "confirm": confirmOrder(); break;
-    case "mpmethod": if (app.mpStatus === "select") { app.mpMethod = b.dataset.id; render(); } break;
+    case "mpmethod": if (app.mpStatus !== "processing") { app.mpMethod = b.dataset.id; render(); } break;
     case "mp-pay": mpPay(); break;
     case "advance": advance(); break;
     case "markpaid": markpaid(); break;
